@@ -1,8 +1,8 @@
-import tsParser from '@typescript-eslint/parser';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import js from '@eslint/js';
 import { FlatCompat } from '@eslint/eslintrc';
+import js from '@eslint/js';
+import tsParser from '@typescript-eslint/parser';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,20 +14,13 @@ const compat = new FlatCompat({
 
 export default [
   {
-    ignores: [
-      'dist/*',
-      'coverage/*',
-      'build/*',
-      '**/*.d.ts',
-      'src/public/',
-      'src/types/'
-    ]
+    ignores: ['dist/*', 'coverage/*', 'build/*', '**/*.d.ts', 'src/public/', 'src/types/']
   },
   ...compat.extends('plugin:@typescript-eslint/recommended', 'prettier'),
   {
     languageOptions: {
       parser: tsParser,
-      ecmaVersion: 2018,
+      ecmaVersion: 2023,
       sourceType: 'module'
     },
 
@@ -45,7 +38,7 @@ export default [
       '@typescript-eslint/ban-ts-comment': 'off',
       '@typescript-eslint/explicit-function-return-type': 'off',
       '@typescript-eslint/no-empty-function': 'off',
-      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-explicit-any': 'off'
     }
   }
 ];
