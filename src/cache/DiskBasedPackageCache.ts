@@ -1,6 +1,5 @@
 import path from 'path';
 import { Readable } from 'stream';
-import { pipeline } from 'stream/promises';
 import { Fhir as FHIRConverter } from 'fhir-tool';
 import fs from 'fs-extra';
 import * as tar from 'tar';
@@ -25,7 +24,7 @@ export class DiskBasedPackageCache implements PackageCache {
     // Extract the package to a temporary directory
     temp.track();
     const tempDirectory = temp.mkdirSync();
-    await pipeline(data, tar.x({ cwd: tempDirectory }));
+    await tar.x({ cwd: tempDirectory, input: data });
     this.log('info', `Downloaded ${packageLabel}`);
     await cleanCachedPackage(tempDirectory);
     // Add or replace the package in the FHIR cache
