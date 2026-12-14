@@ -4,23 +4,37 @@ import { axiosGet, LogFunction } from '../utils';
 import { RegistryClient, RegistryClientOptions } from './RegistryClient';
 import { resolveVersion } from './utils';
 
-type NPMRegistryClientOptions = RegistryClientOptions & { token?: string };
+type NPMRegistryClientOptions = RegistryClientOptions & {
+  getToken?: (url: string) => string | undefined;
+  /**
+   * Limits bearer tokens to the registry's origin and base path, including during redirects.
+   * Defaults to true. The single-URL environment configuration disables this to preserve its
+   * existing URL prefix check and Axios redirect behavior.
+   */
+  restrictTokenToRegistry?: boolean;
+};
 
 export class NPMRegistryClient implements RegistryClient {
   public endpoint: string;
   private log: LogFunction;
-  private readonly token?: string;
+  private readonly getToken?: NPMRegistryClientOptions['getToken'];
+  private readonly restrictTokenToRegistry: boolean;
 
   constructor(endpoint: string, options: NPMRegistryClientOptions = {}) {
     // Remove trailing '/' from endpoint if applicable
     this.endpoint = endpoint.replace(/\/$/, '');
     this.log = options.log ?? (() => {});
-    this.token = options.token;
+    this.getToken = options.getToken;
+    this.restrictTokenToRegistry = options.restrictTokenToRegistry ?? true;
   }
 
   async resolveVersion(name: string, version: string): Promise<string> {
-    const auth = this.requestAuth(`${this.endpoint}/${name}`);
-    return resolveVersion(this.endpoint, name, version, auth?.options, auth?.token);
+    return resolveVersion(
+      this.endpoint,
+      name,
+      version,
+      this.requestAuth(`${this.endpoint}/${name}`)
+    );
   }
 
   async download(name: string, version: string): Promise<Readable> {
@@ -31,8 +45,7 @@ export class NPMRegistryClient implements RegistryClient {
     let url;
     try {
       const manifestUrl = `${this.endpoint}/${name}`;
-      const auth = this.requestAuth(manifestUrl);
-      const manifestRes = await axiosGet(manifestUrl, auth?.options, auth?.token);
+      const manifestRes = await axiosGet(manifestUrl, this.requestAuth(manifestUrl));
       // Find the NPM tarball location in the manifest
       url = manifestRes.data?.versions?.[version]?.dist?.tarball;
     } catch {
@@ -44,12 +57,7 @@ export class NPMRegistryClient implements RegistryClient {
       url = `${this.endpoint}/${name}/-/${name}-${version}.tgz`;
     }
     this.log('info', `Attempting to download ${name}#${version} from ${url}`);
-    const auth = this.requestAuth(url);
-    const tarballRes = await axiosGet(
-      url,
-      { ...auth?.options, responseType: 'stream' },
-      auth?.token
-    );
+    const tarballRes = await axiosGet(url, { ...this.requestAuth(url), responseType: 'stream' });
     if (tarballRes?.status === 200 && tarballRes?.data) {
       return tarballRes.data;
     }
@@ -59,29 +67,28 @@ export class NPMRegistryClient implements RegistryClient {
     throw new Error(`Failed to download ${name}#${version} from ${url}`);
   }
 
-  private requestAuth(url: string): { token: string; options?: AxiosRequestConfig } | undefined {
-    const { token } = this;
-    if (token === undefined) {
-      return undefined;
+  private requestAuth(url: string): AxiosRequestConfig {
+    const token = this.getToken?.(url);
+    if (!token) {
+      return {};
     }
-    if (token === '') {
-      return { token };
+    const headers = { Authorization: `Bearer ${token}` };
+    if (!this.restrictTokenToRegistry) {
+      return { headers };
     }
 
     const registry = new URL(this.endpoint);
     if (!isWithinRegistry(url, registry)) {
-      return { token: '' };
+      return {};
     }
 
     return {
-      token,
-      options: {
-        beforeRedirect: (redirect, response, previousRequest) => {
-          if (!isWithinRegistry(response.headers.location, registry, previousRequest.url)) {
-            for (const header of Object.keys(redirect.headers)) {
-              if (header.toLowerCase() === 'authorization') {
-                delete redirect.headers[header];
-              }
+      headers,
+      beforeRedirect: (redirect, response, previousRequest) => {
+        if (!isWithinRegistry(response.headers.location, registry, previousRequest.url)) {
+          for (const header of Object.keys(redirect.headers)) {
+            if (header.toLowerCase() === 'authorization') {
+              delete redirect.headers[header];
             }
           }
         }

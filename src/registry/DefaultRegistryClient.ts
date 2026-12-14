@@ -15,16 +15,25 @@ export class DefaultRegistryClient extends RedundantRegistryClient {
       if (endpoints.length === 0) {
         throw new Error('FPL_REGISTRY must contain at least one registry URL.');
       }
-      const tokens = parseTokens(process.env.FPL_REGISTRY_TOKEN, endpoints.length);
+      const getArrayRegistryToken = createArrayRegistryTokenLookup(
+        customRegistry,
+        endpoints.length
+      );
       clients = endpoints.map(
         (endpoint, index) =>
           new NPMRegistryClient(endpoint.href, {
             ...options,
-            token: tokens[index] ?? ''
+            getToken: () => getArrayRegistryToken(index)
           })
       );
     } else if (customRegistry) {
-      clients = [new NPMRegistryClient(customRegistry, options)];
+      clients = [
+        new NPMRegistryClient(customRegistry, {
+          ...options,
+          getToken: getSingleRegistryToken,
+          restrictTokenToRegistry: false
+        })
+      ];
     }
     // Otherwise use packages.fhir.org w/ packages2.fhir.org fallback
     else {
@@ -35,6 +44,32 @@ export class DefaultRegistryClient extends RedundantRegistryClient {
     }
     super(clients, options);
   }
+}
+
+function getSingleRegistryToken(url: string): string | undefined {
+  const { FPL_REGISTRY, FPL_REGISTRY_TOKEN } = process.env;
+  if (FPL_REGISTRY && FPL_REGISTRY_TOKEN && url.startsWith(FPL_REGISTRY)) {
+    return FPL_REGISTRY_TOKEN;
+  }
+  return undefined;
+}
+
+function createArrayRegistryTokenLookup(registryConfig: string, registryCount: number) {
+  let tokenConfig = process.env.FPL_REGISTRY_TOKEN;
+  let tokens = parseTokens(tokenConfig, registryCount);
+
+  return (index: number): string | undefined => {
+    // Token positions belong to the registry list used to create these clients.
+    if (process.env.FPL_REGISTRY !== registryConfig) {
+      return undefined;
+    }
+    const currentTokenConfig = process.env.FPL_REGISTRY_TOKEN;
+    if (currentTokenConfig !== tokenConfig) {
+      tokens = parseTokens(currentTokenConfig, registryCount);
+      tokenConfig = currentTokenConfig;
+    }
+    return tokens[index];
+  };
 }
 
 function parseArray(value: string, variable: string): unknown[] {

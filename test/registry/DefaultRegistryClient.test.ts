@@ -180,6 +180,66 @@ describe('DefaultRegistryClient', () => {
       primary.done();
       fallback.done();
     });
+
+    it('should use the current token and URL prefix for a single custom registry', async () => {
+      const origin = 'https://registry.example.org';
+      process.env.FPL_REGISTRY = `${origin}/packages`;
+      process.env.FPL_REGISTRY_TOKEN = 'original-token';
+      const client = new DefaultRegistryClient();
+      process.env.FPL_REGISTRY_TOKEN = 'updated-token';
+
+      const registry = nock(origin, { reqheaders: { authorization: 'Bearer updated-token' } })
+        .get('/packages/package')
+        .reply(200, {
+          versions: { '1.0.0': { dist: { tarball: `${origin}/packages-backup/archive.tgz` } } }
+        })
+        .get('/packages-backup/archive.tgz')
+        .reply(302, '', { Location: '/archives/package.tgz' })
+        .get('/archives/package.tgz')
+        .reply(200, 'archive');
+
+      expect(await text(await client.download('package', '1.0.0'))).toBe('archive');
+      registry.done();
+    });
+
+    it('should omit the token for a tarball outside the single registry URL prefix', async () => {
+      const origin = 'https://registry.example.org';
+      process.env.FPL_REGISTRY = `${origin}/packages`;
+      process.env.FPL_REGISTRY_TOKEN = 'test-token';
+      const registry = nock(origin, { reqheaders: { authorization: 'Bearer test-token' } })
+        .get('/packages/package')
+        .reply(200, {
+          versions: { '1.0.0': { dist: { tarball: `${origin}/archives/package.tgz` } } }
+        });
+      const archive = nock(origin, { badheaders: ['authorization'] })
+        .get('/archives/package.tgz')
+        .reply(200, 'archive');
+
+      const client = new DefaultRegistryClient();
+      expect(await text(await client.download('package', '1.0.0'))).toBe('archive');
+      registry.done();
+      archive.done();
+    });
+
+    it.each(['FPL_REGISTRY', 'FPL_REGISTRY_TOKEN'])(
+      'should omit the token when %s is removed after client creation',
+      async variable => {
+        const origin = 'https://registry.example.org';
+        process.env.FPL_REGISTRY = origin;
+        process.env.FPL_REGISTRY_TOKEN = 'test-token';
+        const client = new DefaultRegistryClient();
+        delete process.env[variable];
+
+        const registry = nock(origin, { badheaders: ['authorization'] })
+          .get('/package')
+          .reply(200, {})
+          .get('/package/-/package-1.0.0.tgz')
+          .reply(200, 'archive');
+
+        expect(await text(await client.download('package', '1.0.0'))).toBe('archive');
+        registry.done();
+      }
+    );
   });
 
   describe('custom registry array', () => {
@@ -216,6 +276,42 @@ describe('DefaultRegistryClient', () => {
       expect(await text(await client.download('package', '1.0.0'))).toBe('primary');
       primary.done();
       expect(secondary.isDone()).toBe(false);
+    });
+
+    it('should use the current token array for each request', async () => {
+      process.env.FPL_REGISTRY_TOKEN = '["original-token", ""]';
+      const client = new DefaultRegistryClient();
+      process.env.FPL_REGISTRY_TOKEN = '["updated-token", ""]';
+
+      const manifest = nock(registry, { reqheaders: { authorization: 'Bearer updated-token' } })
+        .get('/package')
+        .reply(() => {
+          delete process.env.FPL_REGISTRY_TOKEN;
+          return [200, {}];
+        });
+      const archive = nock(registry, { badheaders: ['authorization'] })
+        .get(tarball)
+        .reply(200, 'archive');
+
+      expect(await text(await client.download('package', '1.0.0'))).toBe('archive');
+      manifest.done();
+      archive.done();
+    });
+
+    it('should omit tokens when the configured registry order changes', async () => {
+      process.env.FPL_REGISTRY_TOKEN = '["first-token", "second-token"]';
+      const client = new DefaultRegistryClient();
+      process.env.FPL_REGISTRY = JSON.stringify([fallback, registry]);
+      process.env.FPL_REGISTRY_TOKEN = '["second-token", "first-token"]';
+
+      const primary = nock(registry, { badheaders: ['authorization'] })
+        .get('/package')
+        .reply(200, {})
+        .get(tarball)
+        .reply(200, 'archive');
+
+      expect(await text(await client.download('package', '1.0.0'))).toBe('archive');
+      primary.done();
     });
 
     it.each([404, 401])('should fall back after HTTP %i', async status => {

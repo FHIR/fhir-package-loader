@@ -149,6 +149,8 @@ export FPL_REGISTRY_TOKEN='["your-private-token",""]'
 
 In array mode, a non-empty `FPL_REGISTRY_TOKEN` must be a JSON array of strings with one entry per registry in the same order. Use `""` for a registry that needs no token. An unset or empty token variable makes the entire list token-free. Each token is scoped to its registry's origin and base path, including when following a tarball URL or redirect.
 
+You can update `FPL_REGISTRY_TOKEN` while using the same client. If `FPL_REGISTRY` changes, create a new client to use the new list and its tokens.
+
 The loader tries registries in order for version lookup and download. Once `latest` or a wildcard resolves to a concrete version, download fallback looks for that same version in each registry.
 
 #### BasePackageLoader Options
