@@ -1,8 +1,8 @@
-As of 2026 Oct 31:
+As of 2026 Dec 12:
 
 The `npm outdated` command reports a dependency as outdated. It is not being updated at this time for the reason given below:
 
-- `@types/node`: don't update until Node 22 is LTS version (currently Node 20).
+- `@types/node`: don't update until support for Node 22 is dropped.
 - `chalk`: major version 5 is an esmodule and causes problems for jest. Keep updated to latest 4.x release.
 - `commander`: major version 14 requires Node 20 and higher. Wait until community has had sufficient time to move off Node 18.
 - `https-proxy-agent`: major version 8 is an esmodule and causes problems for jest. Keep updated to latest 7.x release.
