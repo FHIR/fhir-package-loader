@@ -12,6 +12,7 @@ jobs:
       with:
         node-version: '22.x'
     - run: npm ci
+    - run: npm run typecheck:tests
     - run: npm run lint
     - run: npm run prettier
       env:

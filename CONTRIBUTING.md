@@ -60,11 +60,12 @@ Before submitting a Pull Request for a code contribution:
 - [Merge](https://git-scm.com/book/en/v2/Git-Branching-Basic-Branching-and-Merging) master into your branch or [rebase](https://git-scm.com/book/en/v2/Git-Branching-Rebasing) on master if your code is out of sync with master
   - If you need help with this, submit your Pull Request without merging or rebasing and indicate you need help
 - Build the code (if applicable) and ensure there are no new warnings or errors
+- Type-check the tests with `npm run typecheck:tests`
 - Run the tests with `npm test` and ensure that all tests pass
 - Run the linter with `npm run lint` and ensure that there are no linter warnings or errors
 - Run the Prettier formatter with `npm run prettier` and ensure that there are no formatting warnings or errors
 
-  _Note: `npm run check` will run the `test`, `lint`, and `prettier` scripts at once_
+  _Run `npm run check` to type-check the tests, run Jest, lint the code, and check formatting._
 
 - Ensure any new dependencies do not contain known security vulnerabilities.
   - We recommend using `npm audit` to ensure there are no new security vulnerabilities introduced on your branch

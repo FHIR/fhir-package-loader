@@ -1,9 +1,9 @@
+import os from 'os';
 import path from 'path';
 import { Readable } from 'stream';
 import { Fhir as FHIRConverter } from 'fhir-tool';
 import fs from 'fs-extra';
 import * as tar from 'tar';
-import temp from 'temp';
 import { LogFunction } from '../utils';
 import { PackageCache, PackageCacheOptions } from './PackageCache';
 
@@ -21,18 +21,25 @@ export class DiskBasedPackageCache implements PackageCache {
 
   async cachePackageTarball(name: string, version: string, data: Readable): Promise<string> {
     const packageLabel = `${name}#${version}`;
-    // Extract the package to a temporary directory
-    temp.track();
-    const tempDirectory = temp.mkdirSync();
-    await tar.x({ cwd: tempDirectory, input: data });
-    this.log('info', `Downloaded ${packageLabel}`);
-    await cleanCachedPackage(tempDirectory);
-    // Add or replace the package in the FHIR cache
     const targetDirectory = path.resolve(this.cachePath, packageLabel);
-    if (fs.existsSync(targetDirectory)) {
-      await fs.remove(targetDirectory);
+    // Start extraction before yielding so an early stream error is handled by tar.
+    const tempDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'fpl-'));
+    try {
+      await tar.x({ cwd: tempDirectory, input: data });
+      this.log('info', `Downloaded ${packageLabel}`);
+      await cleanCachedPackage(tempDirectory);
+      // Add or replace the package in the FHIR cache
+      if (fs.existsSync(targetDirectory)) {
+        await fs.remove(targetDirectory);
+      }
+      await fs.move(tempDirectory, targetDirectory);
+    } catch (error) {
+      // A successful move consumes the temporary directory. On failure, preserve the original error.
+      await fs.remove(tempDirectory).catch(cleanupError => {
+        this.log('warn', `Failed to remove temporary directory ${tempDirectory}: ${cleanupError}`);
+      });
+      throw error;
     }
-    await fs.move(tempDirectory, targetDirectory);
     this.log('info', `Cached ${packageLabel} to ${targetDirectory}`);
     return targetDirectory;
   }

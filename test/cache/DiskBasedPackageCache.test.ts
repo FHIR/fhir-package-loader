@@ -1,11 +1,9 @@
+import os from 'os';
 import path from 'path';
+import { PassThrough, Readable } from 'stream';
 import fs from 'fs-extra';
-import temp from 'temp';
 import { DiskBasedPackageCache } from '../../src/cache/DiskBasedPackageCache';
 import { loggerSpy } from '../testhelpers';
-
-// Track temporary folders/files so they are automatically cleaned up
-temp.track();
 
 describe('DiskBasedPackageCache', () => {
   const cacheFolder = path.resolve(__dirname, 'fixtures', 'fhircache');
@@ -17,9 +15,19 @@ describe('DiskBasedPackageCache', () => {
   });
 
   describe('#cachePackageTarball', () => {
+    let tempCacheFolder: string;
+    let tempCache: DiskBasedPackageCache;
+
+    beforeEach(async () => {
+      tempCacheFolder = await fs.mkdtemp(path.join(os.tmpdir(), 'fpl-test-'));
+      tempCache = new DiskBasedPackageCache(tempCacheFolder, { log: loggerSpy.log });
+    });
+
+    afterEach(async () => {
+      await fs.remove(tempCacheFolder);
+    });
+
     it('should cache a fhir package tarball to the cache folder', async () => {
-      const tempCacheFolder = temp.mkdirSync('fpl-test');
-      const tempCache = new DiskBasedPackageCache(tempCacheFolder, { log: loggerSpy.log });
       const tarballStream = fs.createReadStream(
         path.join(__dirname, 'fixtures', 'tarballs', 'small-package.tgz')
       );
@@ -42,9 +50,28 @@ describe('DiskBasedPackageCache', () => {
       expect(igJSON.id).toEqual('fhir.small');
     });
 
+    it('should catch stream errors immediately after caching starts', async () => {
+      const stream = new PassThrough();
+      const error = new Error('Download interrupted');
+      const result = tempCache.cachePackageTarball('fhir.small', '0.1.0', stream);
+      stream.destroy(error);
+      await expect(result).rejects.toBe(error);
+    });
+
+    it('should remove the temporary directory when extraction fails', async () => {
+      const tmpdir = jest.spyOn(os, 'tmpdir').mockReturnValue(tempCacheFolder);
+      try {
+        const invalidTarball = Readable.from([Buffer.from('invalid tarball')]);
+        await expect(
+          tempCache.cachePackageTarball('fhir.small', '0.1.0', invalidTarball)
+        ).rejects.toThrow();
+        expect(await fs.readdir(tempCacheFolder)).toEqual([]);
+      } finally {
+        tmpdir.mockRestore();
+      }
+    });
+
     it('should clean a malformed fhir package tarball when caching it', async () => {
-      const tempCacheFolder = temp.mkdirSync('fpl-test');
-      const tempCache = new DiskBasedPackageCache(tempCacheFolder, { log: loggerSpy.log });
       const expectedTargetFolder = path.join(tempCacheFolder, 'fhir.small.wrong#0.1.0');
       expect(fs.existsSync(expectedTargetFolder)).toBeFalsy();
       // NOTE: This package has example, xml, package, and other folders at root
@@ -171,8 +198,6 @@ describe('DiskBasedPackageCache', () => {
     });
 
     it('should reject normalization failures before replacing an existing cached package', async () => {
-      const tempCacheFolder = temp.mkdirSync('fpl-test');
-      const tempCache = new DiskBasedPackageCache(tempCacheFolder, { log: loggerSpy.log });
       const targetFolder = path.join(tempCacheFolder, 'fhir.small.wrong#0.1.0');
       const packageFolder = path.join(targetFolder, 'package');
       const packageJSONPath = path.join(packageFolder, 'package.json');
@@ -227,6 +252,8 @@ describe('DiskBasedPackageCache', () => {
           tempCache.cachePackageTarball('fhir.small.wrong', '0.1.0', tarballStream)
         ).rejects.toBe(normalizationError);
         expect(normalizationStarts).toBe(1);
+        expect(extractionRoot).toBeDefined();
+        expect(fs.existsSync(extractionRoot)).toBe(false);
         expect(fs.readFileSync(sentinelPath, 'utf-8')).toBe(sentinelContents);
         expect(fs.readJSONSync(packageJSONPath)).toEqual(oldPackageJSON);
         expect(loggerSpy.getAllMessages('info')).not.toContain(
@@ -238,8 +265,6 @@ describe('DiskBasedPackageCache', () => {
     });
 
     it('should cache a fhir package tarball to the cache folder and replace the existing cached package if applicable', async () => {
-      const tempCacheFolder = temp.mkdirSync('fpl-test');
-      const tempCache = new DiskBasedPackageCache(tempCacheFolder, { log: loggerSpy.log });
       // Make a rubbish cache of the fhir.small#0.1.0 package
       const packageFolder = path.join(tempCacheFolder, 'fhir.small#0.1.0', 'package');
       await fs.ensureDir(packageFolder);

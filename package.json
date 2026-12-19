@@ -7,12 +7,13 @@
     "build:watch": "tsc -w",
     "test": "jest --coverage",
     "test:watch": "npm run test -- --watchAll",
+    "typecheck:tests": "tsc -p tsconfig.test.json",
     "coverage": "opener coverage/lcov-report/index.html",
     "lint": "tsc && eslint \"**/*.{js,ts}\"",
     "lint:fix": "tsc --noEmit && eslint \"**/*.{js,ts}\" --quiet --fix",
     "prettier": "prettier --check \"**/*.{js,ts}\"",
     "prettier:fix": "prettier --write \"**/*.{js,ts}\"",
-    "check": "npm run test && npm run lint && npm run prettier",
+    "check": "npm run typecheck:tests && npm run test && npm run lint && npm run prettier",
     "prepare": "npm run build"
   },
   "contributors": [
@@ -40,6 +41,8 @@
     "@eslint/eslintrc": "^3.3.7",
     "@eslint/js": "^10.0.1",
     "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
+    "@swc/core": "^1.16.31",
+    "@swc/jest": "^0.2.39",
     "@types/fs-extra": "^11.0.4",
     "@types/jest": "^30.0.0",
     "@types/lodash": "^4.17.28",
@@ -48,36 +51,49 @@
     "@types/semver": "^7.8.0",
     "@types/sql.js": "^1.16.1",
     "@types/tar-stream": "^3.1.5",
-    "@types/temp": "^0.9.4",
-    "@typescript-eslint/eslint-plugin": "^8.75.0",
-    "@typescript-eslint/parser": "^8.75.0",
+    "@typescript-eslint/eslint-plugin": "^8.76.0",
+    "@typescript-eslint/parser": "^8.76.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "fake-indexeddb": "^6.2.9",
     "jest": "^30.5.2",
     "jest-extended": "^7.0.0",
     "jest-mock-extended": "^4.0.2",
-    "nock": "^14.0.17",
+    "nock": "^15.0.7",
     "opener": "^1.5.2",
-    "prettier": "^3.10.2",
+    "prettier": "^3.10.3",
     "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
-    "typescript": "^5.9.3"
+    "typescript": "^6.0.3"
   },
   "dependencies": {
     "axios": "^1.22.0",
-    "chalk": "^4.1.2",
-    "commander": "^13.1.0",
+    "chalk": "^6.0.1",
+    "commander": "^15.1.0",
     "fhir-tool": "^5.0.2",
     "fs-extra": "^11.4.1",
-    "https-proxy-agent": "^7.0.6",
+    "https-proxy-agent": "^9.1.0",
     "lodash": "^4.18.1",
     "mnemonist": "^0.40.8",
     "semver": "^7.8.6",
     "sql.js": "^1.17.0",
-    "tar": "^8.1.7",
+    "tar": "^8.1.10",
     "tar-stream": "^3.3.0",
-    "temp": "^0.9.1",
     "winston": "^3.19.0"
+  },
+  "overrides": {
+    "@jest/reporters": {
+      "glob": "14.0.9"
+    },
+    "jest-config": {
+      "glob": "14.0.9"
+    },
+    "jest-runtime": {
+      "glob": "14.0.9"
+    },
+    "test-exclude": {
+      "glob": "14.0.9",
+      "minimatch": "11.0.19"
+    }
   }
 }
