@@ -58,6 +58,8 @@ describe('FHIRRegistryClient', () => {
   const client = new FHIRRegistryClient('https://packages.fhir.org', { log: loggerSpy.log });
   let axiosSpy: jest.SpyInstance;
 
+  afterAll(() => nock.restore());
+
   describe('#constructor', () => {
     it('should remove trailing slash from endpoint', async () => {
       const clientWithSlash = new FHIRRegistryClient('https://packages.fhir.org/', {

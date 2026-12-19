@@ -15,7 +15,7 @@ FHIR Package Loader provides TypeScript/JavaScript classes for loading FHIR pack
 
 FHIR Package Loader can be used directly via a command line interface (CLI) or it can be used as a dependency library in another JavaScript/TypeScript project.
 
-The current implementation of FHIR Package Loader requires [Node.js](https://nodejs.org/) to be installed on the user's system. Users should install at least Node.js 22, although other current and LTS versions are also expected to work.
+FHIR Package Loader requires [Node.js](https://nodejs.org/) 22.12.0 or later for both the library and the CLI.
 
 ## Using the FHIR Package Loader Command Line Interface (CLI)
 
@@ -228,7 +228,7 @@ These sessions provide a technical overview of the codebase and summarize key co
 
 ## Installation
 
-FHIR Package Loader is a [TypeScript](https://www.typescriptlang.org/) project. At a minimum, it requires [Node.js](https://nodejs.org/) to build, test, and run the CLI. Developers should install at least Node.js 22, although other current and LTS versions are also expected to work.
+FHIR Package Loader is a [TypeScript](https://www.typescriptlang.org/) project. Use [Node.js](https://nodejs.org/) 22.20.0 or later for development and testing.
 
 Once Node.js is installed, run the following command from this project's root folder:
 

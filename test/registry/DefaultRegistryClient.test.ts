@@ -10,6 +10,8 @@ import { NPMRegistryClient } from '../../src/registry/NPMRegistryClient';
 import { loggerSpy } from '../testhelpers';
 
 describe('DefaultRegistryClient', () => {
+  afterAll(() => nock.restore());
+
   describe('#constructor', () => {
     let envMock: ReturnType<typeof jest.replaceProperty>;
 
@@ -155,20 +157,8 @@ describe('DefaultRegistryClient', () => {
       const primary = nock('https://packages.fhir.org').get('/fhir.small/0.1.0').reply(404);
       const fallback = nock('https://packages2.fhir.org')
         .get('/packages/fhir.small/0.1.0')
-        .reply(function () {
-          if (this.req.headers.accept === 'application/octet-stream') {
-            return [200, archive, { 'Content-Type': 'application/octet-stream' }];
-          }
-          return [
-            200,
-            {
-              name: 'fhir.small',
-              version: '0.1.0',
-              dist: { tarball: 'https://packages2.fhir.org/packages/fhir.small/0.1.0' }
-            },
-            { 'Content-Type': 'application/json' }
-          ];
-        });
+        .matchHeader('accept', 'application/octet-stream')
+        .reply(200, archive, { 'Content-Type': 'application/octet-stream' });
       const client = new DefaultRegistryClient({ log: loggerSpy.log });
       const result = await client.download('fhir.small', '0.1.0');
       const chunks: Buffer[] = [];
