@@ -18,6 +18,27 @@ describe('axiosUtils', () => {
   });
 
   describe('#axiosGet', () => {
+    it('should use the supplied headers without applying the registry token from the environment', async () => {
+      const env = jest.replaceProperty(process, 'env', {
+        ...process.env,
+        FPL_REGISTRY: 'https://example.org',
+        FPL_REGISTRY_TOKEN: 'environment-token'
+      });
+      try {
+        const url = 'https://example.org/package';
+        const options = { headers: { Authorization: 'Bearer request-token' } };
+        getSpy.mockResolvedValue({});
+        await axiosGet(url);
+        await axiosGet(url, options);
+        expect(getSpy).toHaveBeenNthCalledWith(1, url);
+        expect(getSpy).toHaveBeenNthCalledWith(2, url, {
+          headers: { Authorization: 'Bearer request-token' }
+        });
+      } finally {
+        env.restore();
+      }
+    });
+
     it('releases failed response streams before falling back to another registry', async () => {
       const failedStream = Readable.from(['Not found']);
       const tarballStream = Readable.from(['tarball']);

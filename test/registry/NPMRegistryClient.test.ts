@@ -95,9 +95,7 @@ describe('NPMRegistryClient', () => {
 
   describe('#constructor', () => {
     it('should remove trailing slash from endpoint', async () => {
-      const clientWithSlash = new NPMRegistryClient('https://my.npm.server.org/', {
-        log: loggerSpy.log
-      });
+      const clientWithSlash = new NPMRegistryClient('https://my.npm.server.org/');
       expect(clientWithSlash.endpoint).toBe('https://my.npm.server.org');
     });
   });
@@ -123,7 +121,8 @@ describe('NPMRegistryClient', () => {
       expect(resolveVersionSpy).toHaveBeenCalledWith(
         'https://my.npm.server.org',
         'my.favorite.package',
-        'latest'
+        'latest',
+        {}
       );
       expect(latest).toEqual('2.4.6');
     });
@@ -152,49 +151,25 @@ describe('NPMRegistryClient', () => {
   });
 
   describe('#authentication', () => {
-    let authSpy: jest.SpyInstance;
-    const OLD_ENV = process.env;
-
-    beforeAll(() => {
-      // inject token into the env
-      process.env = {
-        ...OLD_ENV,
-        FPL_REGISTRY: 'https://registry.example.org/packages',
-        FPL_REGISTRY_TOKEN: 'test-token'
-      };
-
-      authSpy = jest.spyOn(axios, 'get').mockImplementation((uri: string, config: any): any => {
-        if (process.env.FPL_REGISTRY && uri.startsWith(process.env.FPL_REGISTRY)) {
-          expect(config?.headers?.Authorization).toBe('Bearer test-token');
-          return { status: 200, data: Readable.from(['test-data-with-bearer-token']) };
-        } else if (process.env.FPL_REGISTRY) {
-          expect(config?.headers?.Authorization).toBeUndefined();
-          return { status: 200, data: Readable.from(['test-data-without-bearer-token']) };
-        } else {
-          fail('FPL_REGISTRY environment variable is not set, test setup failure');
-        }
-      });
+    beforeEach(() => {
+      axiosSpy = jest.spyOn(axios, 'get');
     });
 
-    afterAll(() => {
-      process.env = OLD_ENV; // restore old env
-      authSpy.mockRestore();
+    afterEach(() => {
+      axiosSpy.mockRestore();
     });
 
-    it('should not include FPL_REGISTRY_TOKEN auth header when the URL does not start with FPL_REGISTRY', async () => {
-      const client = new NPMRegistryClient('https://my.npm.server.org', { log: loggerSpy.log });
+    it('should use the token supplied by getToken for the request URL', async () => {
+      const getToken = jest.fn().mockReturnValue('test-token');
+      const client = new NPMRegistryClient('https://my.npm.server.org', { getToken });
+      axiosSpy.mockResolvedValueOnce({ data: { 'dist-tags': { latest: '1.0.0' } } });
 
-      const stream = await client.download('hl7.terminology.r4', '1.2.3-test');
-      expect(stream.read()).toBe('test-data-without-bearer-token');
-    });
-
-    it('should include FPL_REGISTRY_TOKEN auth header when the URL starts with FPL_REGISTRY', async () => {
-      const client = new NPMRegistryClient('https://registry.example.org/packages', {
-        log: loggerSpy.log
-      });
-
-      const stream = await client.download('hl7.terminology.r4', '1.2.3-test');
-      expect(stream.read()).toBe('test-data-with-bearer-token');
+      await expect(client.resolveVersion('package', 'latest')).resolves.toBe('1.0.0');
+      expect(getToken).toHaveBeenCalledWith('https://my.npm.server.org/package');
+      expect(axiosSpy).toHaveBeenCalledWith(
+        'https://my.npm.server.org/package',
+        expect.objectContaining({ headers: { Authorization: 'Bearer test-token' } })
+      );
     });
   });
 
